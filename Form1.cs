@@ -28,10 +28,10 @@ namespace Scale_OBA
         private static readonly Regex WeightNumberRegex = new Regex(@"-?\d+(\.\d+)?",
             RegexOptions.Compiled);
 
-        // 重量允收誤差（kg）
+        // 20g = 0.02kg
         private const double WeightToleranceKg = 0.02;
 
-        // 秤重機 SerialPort：9600 8.N.1
+        // 秤重機 SerialPort：9600 8N1
         private const int ScaleBaudRate = 9600;
         private const Parity ScaleParity = Parity.None;
         private const int ScaleDataBits = 8;
@@ -78,8 +78,9 @@ namespace Scale_OBA
         private void WireUpEvents()
         {
             if (txtBoxSN != null)
-                txtBoxSN.KeyDown += txtBoxSN_KeyDown;            
+                txtBoxSN.KeyDown += txtBoxSN_KeyDown;
 
+            // 不在程式碼中綁 Leave；若 Designer 有綁，txtBoxSN_Leave 也會直接 return
             if (comboBoxComPorts != null)
                 comboBoxComPorts.SelectedIndexChanged += comboBoxComPorts_SelectedIndexChanged;
 
@@ -88,6 +89,9 @@ namespace Scale_OBA
 
             if (btnClear != null)
                 btnClear.Click += btnClear_Click;
+
+            if (chkRealTime != null)
+                chkRealTime.CheckedChanged += chkRealTime_CheckedChanged;
 
             this.FormClosing += Form1_FormClosing;
         }
@@ -105,12 +109,58 @@ namespace Scale_OBA
                 lblRealTime.Enabled = true;
                 lblRealTime.ForeColor = Color.Black;
                 lblRealTime.Text = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            }            
+        }
+
+        // =========================
+        // 即時比對 CheckBox
+        // =========================
+        private void chkRealTime_CheckedChanged(object sender, EventArgs e)
+        {
+            // 勾選/取消時立刻更新一次顯示（若資料齊全會顯示相符/不符）
+            UpdateRealtimeCompareIfNeeded();
+        }
+
+        private bool IsRealtimeMode()
+        {
+            return chkRealTime != null && chkRealTime.Checked;
+        }
+
+        private void UpdateRealtimeCompareIfNeeded()
+        {
+            try
+            {
+                if (!IsRealtimeMode())
+                    return;
+
+                if (txtWeightNow == null || txtWeightRecord == null)
+                    return;
+
+                if (!TryParseWeight(txtWeightNow.Text, out double nowW))
+                    return;
+
+                if (!TryParseWeight(txtWeightRecord.Text, out double recW))
+                    return;
+
+                bool matched = Math.Abs(nowW - recW) <= WeightToleranceKg;
+                SetResult(matched ? "重量相符" : "重量不符", isOk: matched);
             }
-        }        
+            catch
+            {
+            }
+        }
+
+        // =========================
+        // Fix：即使 Designer 綁定 Leave，也直接忽略，避免點按鈕觸發 API
+        // =========================
+        private void txtBoxSN_Leave(object sender, EventArgs e)
+        {
+            return;
+        }
 
         // =========================
         // btnClear：清除箱號/記錄/結果
-        // 清除時提升 token，讓尚未完成的 API 回來不回寫 UI
+        // 需求：不必清除 chkRealTime 狀態（Enabled/Checked 都不動）
         // =========================
         private void btnClear_Click(object sender, EventArgs e)
         {
@@ -165,7 +215,6 @@ namespace Scale_OBA
                                       .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
                                       .ToList();
 
-                // 確保 COM1 一定存在於清單
                 if (!ports.Any(p => string.Equals(p, "COM1", StringComparison.OrdinalIgnoreCase)))
                     ports.Insert(0, "COM1");
 
@@ -177,7 +226,6 @@ namespace Scale_OBA
                 foreach (var p in ports)
                     comboBoxComPorts.Items.Add(p);
 
-                // 選擇策略：保留原選擇 -> COM1 -> 第一個可用 -> COM1
                 string pick =
                     ports.FirstOrDefault(p => string.Equals(p, prevSelected, StringComparison.OrdinalIgnoreCase))
                     ?? ports.FirstOrDefault(p => string.Equals(p, "COM1", StringComparison.OrdinalIgnoreCase))
@@ -193,7 +241,6 @@ namespace Scale_OBA
 
                 LogDebug("InitComPortsCombo selected: " + _selectedComPort);
 
-                // 若已有 SerialPort 物件，且 COM 有變更，才重連
                 if (_scalePort != null && !string.Equals(prevSelected, _selectedComPort, StringComparison.OrdinalIgnoreCase))
                     ReconnectScalePort();
             }
@@ -242,7 +289,6 @@ namespace Scale_OBA
             if (lblRealTime != null)
                 lblRealTime.Text = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
-            // 每 5 秒檢查一次秤重機連線，斷線就嘗試重連
             _reconnectTickCounter++;
             if (_reconnectTickCounter >= 5)
             {
@@ -404,6 +450,9 @@ namespace Scale_OBA
                     txtWeightNow.BeginInvoke((Action)(() =>
                     {
                         txtWeightNow.Text = weight.ToString("0.###", CultureInfo.InvariantCulture);
+
+                        // 即時比對：秤重更新就立即比對（不寫 CSV）
+                        UpdateRealtimeCompareIfNeeded();
                     }));
                 }
                 catch { }
@@ -426,8 +475,7 @@ namespace Scale_OBA
         }
 
         // =========================
-        // 掃碼 -> API -> 比對 -> 寫CSV
-        // token 機制避免舊回寫蓋回來
+        // 掃碼 -> API -> (非即時模式)比對 -> (非即時模式)寫CSV
         // =========================
         private async void txtBoxSN_KeyDown(object sender, KeyEventArgs e)
         {
@@ -452,20 +500,26 @@ namespace Scale_OBA
                 if (myToken != Volatile.Read(ref _processToken)) return;
 
                 SetResult("箱號不符", isOk: false);
-                AppendResultToCsv(cartonSn, TryGetNowWeightNullable(), null, "", "箱號不符");
+
+                // 即時模式：不留 CSV
+                if (!IsRealtimeMode())
+                    AppendResultToCsv(cartonSn, TryGetNowWeightNullable(), null, "", "箱號不符");
+
                 FocusSnBox(true);
                 return;
             }
 
             CartonWeightDto record = await GetCartonWeightFromApiAsync(cartonSn);
 
-            // await 回來後先檢查 token，避免 clear/新掃碼後舊回寫
             if (myToken != Volatile.Read(ref _processToken)) return;
 
             if (record == null)
             {
                 SetResult("箱號不符", isOk: false);
-                AppendResultToCsv(cartonSn, TryGetNowWeightNullable(), null, "", "箱號不符");
+
+                if (!IsRealtimeMode())
+                    AppendResultToCsv(cartonSn, TryGetNowWeightNullable(), null, "", "箱號不符");
+
                 FocusSnBox(true);
                 return;
             }
@@ -474,30 +528,46 @@ namespace Scale_OBA
             if (!string.Equals(apiCarton, cartonSn, StringComparison.OrdinalIgnoreCase))
             {
                 SetResult("箱號不符", isOk: false);
-                AppendResultToCsv(cartonSn, TryGetNowWeightNullable(), null, record.TestingTime ?? "", "箱號不符");
+
+                if (!IsRealtimeMode())
+                    AppendResultToCsv(cartonSn, TryGetNowWeightNullable(), null, record.TestingTime ?? "", "箱號不符");
+
                 FocusSnBox(true);
                 return;
             }
 
-            double? apiWeightNullable = null;
-            if (TryParseWeight(record.WeightValue, out double apiW))
-            {
-                apiWeightNullable = apiW;
-                if (txtWeightRecord != null)
-                    txtWeightRecord.Text = apiW.ToString("0.###", CultureInfo.InvariantCulture);
-            }
-            else
+            if (!TryParseWeight(record.WeightValue, out double apiW))
             {
                 SetResult("重量不符", isOk: false);
-                AppendResultToCsv(cartonSn, TryGetNowWeightNullable(), null, record.TestingTime ?? "", "重量不符");
+
+                if (!IsRealtimeMode())
+                    AppendResultToCsv(cartonSn, TryGetNowWeightNullable(), null, record.TestingTime ?? "", "重量不符");
+
                 FocusSnBox(true);
                 return;
             }
 
+            // 顯示記錄重量
+            if (txtWeightRecord != null)
+                txtWeightRecord.Text = apiW.ToString("0.###", CultureInfo.InvariantCulture);
+
+            // 成功取得記錄重量後，開放勾選即時比對（需求：預設 disable）
+            if (chkRealTime != null && !chkRealTime.Enabled)
+                chkRealTime.Enabled = true;
+
+            // 即時模式：不在這裡做一次性比對、不寫 CSV，只做即時更新
+            if (IsRealtimeMode())
+            {
+                UpdateRealtimeCompareIfNeeded();
+                FocusSnBox(true);
+                return;
+            }
+
+            // 非即時模式：做一次性比對並寫 CSV
             if (!TryParseWeight(txtWeightNow != null ? txtWeightNow.Text : "", out double nowWeight))
             {
                 SetResult("重量不符", isOk: false);
-                AppendResultToCsv(cartonSn, null, apiWeightNullable, record.TestingTime ?? "", "重量不符");
+                AppendResultToCsv(cartonSn, null, apiW, record.TestingTime ?? "", "重量不符");
                 FocusSnBox(true);
                 return;
             }
@@ -506,7 +576,7 @@ namespace Scale_OBA
             string resultText = matched ? "重量相符" : "重量不符";
             SetResult(resultText, isOk: matched);
 
-            AppendResultToCsv(cartonSn, nowWeight, apiWeightNullable, record.TestingTime ?? "", resultText);
+            AppendResultToCsv(cartonSn, nowWeight, apiW, record.TestingTime ?? "", resultText);
             FocusSnBox(true);
         }
 
@@ -612,6 +682,7 @@ namespace Scale_OBA
 
         // =========================
         // CSV：/report/Scale_oba_yymmdd.csv
+        // 注意：即時模式不會呼叫 AppendResultToCsv
         // =========================
         private void AppendResultToCsv(string cartonSn, double? nowWeightKg, double? apiWeightKg, string apiTestingTime, string result)
         {
@@ -658,9 +729,7 @@ namespace Scale_OBA
             return needQuote ? $"\"{s}\"" : s;
         }
 
-        // =========================
-        // DEBUG 路徑
-        // =========================
+        // DEBUG / RELEASE 路徑切換
         private static string GetReportFolderPath()
         {
 #if DEBUG

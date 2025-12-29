@@ -43,13 +43,14 @@
             this.btnChkCom = new System.Windows.Forms.Button();
             this.btnClear = new System.Windows.Forms.Button();
             this.pictureBox1 = new System.Windows.Forms.PictureBox();
+            this.chkRealTime = new System.Windows.Forms.CheckBox();
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox1)).BeginInit();
             this.SuspendLayout();
             // 
             // txtBoxSN
             // 
             this.txtBoxSN.Font = new System.Drawing.Font("Microsoft JhengHei UI", 21.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
-            this.txtBoxSN.Location = new System.Drawing.Point(110, 143);
+            this.txtBoxSN.Location = new System.Drawing.Point(109, 159);
             this.txtBoxSN.Name = "txtBoxSN";
             this.txtBoxSN.Size = new System.Drawing.Size(236, 44);
             this.txtBoxSN.TabIndex = 0;
@@ -58,7 +59,7 @@
             // 
             this.label1.AutoSize = true;
             this.label1.Font = new System.Drawing.Font("Microsoft JhengHei UI", 21.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
-            this.label1.Location = new System.Drawing.Point(103, 103);
+            this.label1.Location = new System.Drawing.Point(102, 119);
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(133, 37);
             this.label1.TabIndex = 1;
@@ -68,7 +69,7 @@
             // 
             this.label2.AutoSize = true;
             this.label2.Font = new System.Drawing.Font("Microsoft JhengHei UI", 21.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
-            this.label2.Location = new System.Drawing.Point(103, 305);
+            this.label2.Location = new System.Drawing.Point(102, 321);
             this.label2.Name = "label2";
             this.label2.Size = new System.Drawing.Size(133, 37);
             this.label2.TabIndex = 3;
@@ -77,7 +78,7 @@
             // txtWeightRecord
             // 
             this.txtWeightRecord.Font = new System.Drawing.Font("Microsoft JhengHei UI", 21.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
-            this.txtWeightRecord.Location = new System.Drawing.Point(110, 344);
+            this.txtWeightRecord.Location = new System.Drawing.Point(109, 360);
             this.txtWeightRecord.Name = "txtWeightRecord";
             this.txtWeightRecord.ReadOnly = true;
             this.txtWeightRecord.Size = new System.Drawing.Size(236, 44);
@@ -87,7 +88,7 @@
             // 
             this.label3.AutoSize = true;
             this.label3.Font = new System.Drawing.Font("Microsoft JhengHei UI", 21.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
-            this.label3.Location = new System.Drawing.Point(103, 201);
+            this.label3.Location = new System.Drawing.Point(102, 217);
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(133, 37);
             this.label3.TabIndex = 5;
@@ -96,7 +97,7 @@
             // txtWeightNow
             // 
             this.txtWeightNow.Font = new System.Drawing.Font("Microsoft JhengHei UI", 21.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
-            this.txtWeightNow.Location = new System.Drawing.Point(110, 241);
+            this.txtWeightNow.Location = new System.Drawing.Point(109, 257);
             this.txtWeightNow.Name = "txtWeightNow";
             this.txtWeightNow.ReadOnly = true;
             this.txtWeightNow.Size = new System.Drawing.Size(236, 44);
@@ -171,11 +172,23 @@
             this.pictureBox1.TabIndex = 11;
             this.pictureBox1.TabStop = false;
             // 
+            // chkRealTime
+            // 
+            this.chkRealTime.AutoSize = true;
+            this.chkRealTime.Font = new System.Drawing.Font("Microsoft JhengHei UI", 18F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(136)));
+            this.chkRealTime.Location = new System.Drawing.Point(234, 55);
+            this.chkRealTime.Name = "chkRealTime";
+            this.chkRealTime.Size = new System.Drawing.Size(128, 34);
+            this.chkRealTime.TabIndex = 12;
+            this.chkRealTime.Text = "即時比對";
+            this.chkRealTime.UseVisualStyleBackColor = true;
+            // 
             // Form1
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(800, 450);
+            this.Controls.Add(this.chkRealTime);
             this.Controls.Add(this.pictureBox1);
             this.Controls.Add(this.btnClear);
             this.Controls.Add(this.btnChkCom);
@@ -212,6 +225,7 @@
         private System.Windows.Forms.Button btnChkCom;
         private System.Windows.Forms.Button btnClear;
         private System.Windows.Forms.PictureBox pictureBox1;
+        private System.Windows.Forms.CheckBox chkRealTime;
     }
 }
 
